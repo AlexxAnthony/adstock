@@ -30,9 +30,16 @@ def lagged_stack(x: np.ndarray, l_max: int = L_MAX) -> np.ndarray:
     return out
 
 
-def build_model(p: Prepared, obs_idx: np.ndarray | None = None) -> pm.Model:
+def build_model(p: Prepared, obs_idx: np.ndarray | None = None,
+                lift_tests: list[dict] | None = None) -> pm.Model:
     """obs_idx: rows whose revenue enters the likelihood (defaults to all).
-    Spend from every row is still used so carryover into the holdout is right."""
+    Spend from every row is still used so carryover into the holdout is right.
+
+    lift_tests: optional experiment results used to calibrate the model, each
+        {"channel": index, "roi": measured revenue per 1 spent, "se": standard error}.
+    The model's ROI for that channel over the fitted weeks is tied to the measured
+    value through a Normal likelihood, which is how experiment results are
+    usually folded into an MMM (as in Meridian / Robyn calibration)."""
     T, C = p.X_media.shape
     obs_idx = np.arange(T) if obs_idx is None else obs_idx
     lagged = lagged_stack(p.X_media)  # (L, T, C) - fixed data
@@ -63,11 +70,17 @@ def build_model(p: Prepared, obs_idx: np.ndarray | None = None) -> pm.Model:
               + pt.dot(p.X_ctrl, ctrl_coef) + event_coef * p.event + media.sum(axis=1))
         pm.Deterministic("mu", mu)
         pm.Normal("y", mu=mu[obs_idx], sigma=sigma, observed=p.y[obs_idx])
+
+        for k, lt in enumerate(lift_tests or []):
+            c = lt["channel"]
+            spend = float(p.X_media[obs_idx, c].sum() * p.media_scale[c])
+            roi = media[obs_idx, c].sum() * p.y_scale / spend
+            pm.Normal(f"lift_test_{k}", mu=roi, sigma=lt["se"], observed=lt["roi"])
     return model
 
 
-def fit(p: Prepared, obs_idx=None, draws=1000, tune=1500, chains=4, seed=42):
-    model = build_model(p, obs_idx)
+def fit(p: Prepared, obs_idx=None, draws=1000, tune=1500, chains=4, seed=42, lift_tests=None):
+    model = build_model(p, obs_idx, lift_tests)
     with model:
         idata = pm.sample(draws=draws, tune=tune, chains=chains, cores=2,
                           target_accept=0.95, random_seed=seed, progressbar=False)

@@ -1,0 +1,70 @@
+{
+  "note": "Hidden parameters used to simulate the data. Do not feed into models; use only to check what a model recovers.",
+  "params": {
+    "decay": {
+      "linkedin": 0.8,
+      "google_search": 0.4,
+      "display": 0.7,
+      "trade_press": 0.9,
+      "webinars": 0.85,
+      "email": 0.5
+    },
+    "half_sat": {
+      "linkedin": 5000,
+      "google_search": 1200,
+      "display": 2500,
+      "trade_press": 6000,
+      "webinars": 1500,
+      "email": 60
+    },
+    "beta_subs": {
+      "linkedin": 3.0,
+      "google_search": 2.0,
+      "display": 0.8,
+      "trade_press": 1.5,
+      "webinars": 1.8,
+      "email": 1.5
+    },
+    "base_subs_per_day": 6.0,
+    "base_reds_per_day": 5.0,
+    "sub_ticket_log_mean": 10.46310334047155,
+    "sub_ticket_log_sd": 0.9,
+    "red_ticket_log_mean": 10.308952660644293,
+    "red_ticket_log_sd": 0.9,
+    "market_sensitivity": 4.0
+  },
+  "channel_summary": {
+    "linkedin": {
+      "total_spend_gbp": 675280.17,
+      "expected_incremental_subscriptions_gbp": 38569549.71,
+      "true_inflow_roi": 57.12
+    },
+    "google_search": {
+      "total_spend_gbp": 452473.29,
+      "expected_incremental_subscriptions_gbp": 25461134.16,
+      "true_inflow_roi": 56.27
+    },
+    "display": {
+      "total_spend_gbp": 228100.95,
+      "expected_incremental_subscriptions_gbp": 5261065.21,
+      "true_inflow_roi": 23.06
+    },
+    "trade_press": {
+      "total_spend_gbp": 336869.42,
+      "expected_incremental_subscriptions_gbp": 16259226.38,
+      "true_inflow_roi": 48.27
+    },
+    "webinars": {
+      "total_spend_gbp": 60000.0,
+      "expected_incremental_subscriptions_gbp": 9974531.36,
+      "true_inflow_roi": 166.24
+    },
+    "email": {
+      "expected_incremental_subscriptions_gbp": 19017063.49
+    }
+  },
+  "period": [
+    "2024-11-04",
+    "2026-11-01"
+  ]
+}

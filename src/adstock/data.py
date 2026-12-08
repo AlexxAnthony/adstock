@@ -1,4 +1,12 @@
-"""Load and prepare the Robyn simulated weekly dataset for modelling."""
+"""Load and prepare weekly data for modelling.
+
+Two datasets are supported:
+  * Robyn's simulated weekly dataset (the default, used by the dashboard)
+  * Inflow's gold.mmm_weekly table - a UK fund manager's weekly marketing spend
+    and fund subscriptions, produced by the Inflow lakehouse
+    (https://github.com/AlexxAnthony/inflow), which also records the true
+    channel effects so the model can be scored against them.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -50,18 +58,50 @@ def fourier_features(dates: pd.Series, n: int = N_FOURIER) -> np.ndarray:
     return np.column_stack(cols)
 
 
-def prepare(df: pd.DataFrame, fit_rows: slice | None = None) -> Prepared:
+# --------------------------------------------------------------------------
+# Inflow (fund marketing) dataset
+# --------------------------------------------------------------------------
+INFLOW_RAW = ROOT / "data" / "raw" / "inflow_mmm_weekly.csv"
+INFLOW_TRUTH = ROOT / "data" / "raw" / "inflow_ground_truth.json"
+INFLOW_CHANNELS = ["spend_linkedin", "spend_google_search", "spend_display",
+                   "spend_trade_press", "spend_webinars"]
+INFLOW_CHANNEL_NAMES = {
+    "spend_linkedin": "LinkedIn",
+    "spend_google_search": "Google Search",
+    "spend_display": "Display",
+    "spend_trade_press": "Trade press",
+    "spend_webinars": "Webinars",
+}
+# ISA season and the market drive adviser demand; Christmas and August suppress it;
+# email clicks capture the owned (unpaid) channel.
+INFLOW_CONTROLS = ["isa_season", "christmas", "august", "market_return_4w", "email_clicks"]
+
+
+def load_inflow(path: Path = INFLOW_RAW) -> pd.DataFrame:
+    """Inflow's weekly modelling table, renamed to the columns the model expects:
+    `revenue` = gross fund subscriptions (GBP), `event` = the last-minute ISA rush weeks."""
+    df = pd.read_csv(path, parse_dates=["week_start"]).rename(columns={"week_start": "date"})
+    df = df.sort_values("date").reset_index(drop=True)
+    df["revenue"] = df["gross_subscriptions_gbp"]
+    df["event"] = df["isa_deadline_weeks"].astype(int)
+    # Adviser demand follows the market over roughly the past month
+    df["market_return_4w"] = (df["index_close"] / df["index_close"].shift(4) - 1).fillna(0.0)
+    return df
+
+
+def prepare(df: pd.DataFrame, fit_rows: slice | None = None,
+            channels: list[str] = CHANNELS, controls: list[str] = CONTROLS) -> Prepared:
     """Scale features. Scales are taken from `fit_rows` only so a holdout test
     never sees information from the weeks it is scored on."""
     fit = df.iloc[fit_rows] if fit_rows is not None else df
-    media_scale = fit[CHANNELS].max().to_numpy()
-    ctrl_scale = fit[CONTROLS].max().to_numpy()
+    media_scale = fit[channels].max().to_numpy()
+    ctrl_scale = fit[controls].abs().max().to_numpy()
     y_scale = float(fit["revenue"].max())
     t = np.arange(len(df)) / (len(df) - 1)
     return Prepared(
         df=df,
-        X_media=df[CHANNELS].to_numpy() / media_scale,
-        X_ctrl=df[CONTROLS].to_numpy() / ctrl_scale,
+        X_media=df[channels].to_numpy() / media_scale,
+        X_ctrl=df[controls].to_numpy() / ctrl_scale,
         fourier=fourier_features(df["date"]),
         event=df["event"].to_numpy().astype(float),
         trend=t,
